@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tally Form Connector</title>
+    <script src="https://tally.so/widgets/embed.js" async></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .progress {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .progress-step {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .progress-step.active {
+            background: white;
+            color: #667eea;
+        }
+
+        .form-container {
+            padding: 40px;
+            min-height: 400px;
+        }
+
+        .tally-embed {
+            width: 100%;
+            height: 500px;
+            border: none;
+        }
+
+        .success-message {
+            text-align: center;
+            padding: 60px 40px;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        .success-icon {
+            width: 80px;
+            height: 80px;
+            background: #10b981;
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: white;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .custom-fields {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8fafc;
+            border-radius: 12px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .form-group {
+            flex: 1;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Tally Form Connector</h1>
+            <p>Seamless form integration with custom logic</p>
+            <div class="progress" id="progress">
+                <div class="progress-step active">1</div>
+                <div class="progress-step">2</div>
+                <div class="progress-step">3</div>
+            </div>
+        </div>
+
+        <div class="form-container" id="formContainer">
+            <!-- Custom pre-fill fields -->
+            <div class="custom-fields">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Pre-fill Name</label>
+                        <input type="text" id="prefillName" placeholder="John Doe">
+                    </div>
+                    <div class="form-group">
+                        <label>Pre-fill Email</label>
+                        <input type="email" id="prefillEmail" placeholder="john@example.com">
+                    </div>
+                </div>
+                <button class="btn" onclick="loadTallyForm()">Load Form</button>
+            </div>
+
+            <!-- Tally Embed -->
+            <div id="tallyEmbedContainer" style="display: none;">
+                <iframe 
+                    class="tally-embed"
+                    src="https://tally.so/r/YOUR_FORM_ID"
+                    loading="lazy">
+                </iframe>
+            </div>
+        </div>
+
+        <div class="success-message" id="successMessage">
+            <div class="success-icon">✅</div>
+            <h2>Thank you!</h2>
+            <p>Your submission has been received. We'll get back to you soon.</p>
+            <button class="btn" onclick="resetForm()" style="margin-top: 20px;">Submit Another</button>
+        </div>
+    </div>
+
+    <script>
+        class TallyConnector {
+            constructor(formId) {
+                this.formId = formId;
+                this.form = null;
+                this.submissionData = {};
+                this.progressSteps = document.querySelectorAll('.progress-step');
+            }
+
+            // Initialize connector
+            init() {
+                this.bindEvents();
+                console.log('Tally Connector initialized');
+            }
+
+            // Bind all events
+            bindEvents() {
+                // Listen for Tally form events
+                window.addEventListener('message', (event) => {
+                    if (event.data.type === 'tally') {
+                        this.handleTallyEvent(event.data);
+                    }
+                });
+            }
+
+            // Load Tally form with pre-filled data
+            loadForm(prefillData = {}) {
+                const container = document.getElementById('tallyEmbedContainer');
+                const name = document.getElementById('prefillName').value;
+                const email = document.getElementById('prefillEmail').value;
+
+                // Merge prefill data
+                const data = {
+                    ...prefillData,
+                    name: name || prefillData.name,
+                    email: email || prefillData.email
+                };
+
+                // Update iframe src with prefill
+                const embedUrl = this.buildEmbedUrl(data);
+                container.querySelector('iframe').src = embedUrl;
+                container.style.display = 'block';
+                document.getElementById('formContainer').scrollIntoView();
+                
+                this.updateProgress(1);
+            }
+
+            // Build embed URL with prefill data
+            buildEmbedUrl(prefillData) {
+                const baseUrl = `https://tally.so/r/${this.formId}`;
+                const params = new URLSearchParams(prefillData);
+                return `${baseUrl}?${params.toString()}`;
+            }
+
+            // Handle Tally events
+            handleTallyEvent(eventData) {
+                console.log('Tally event:', eventData);
+
+                switch (eventData.event) {
+                    case 'page':
+                        this.updateProgress(eventData.page);
+                        break;
+                    case 'submit':
+                        this.handleSubmission(eventData);
+                        break;
+                    case 'error':
+                        console.error('Tally error:', eventData);
+                        break;
+                }
+            }
+
+            // Handle successful submission
+            async handleSubmission(eventData) {
+                try {
+                    this.submissionData = eventData.data;
+                    
+                    // Send to your backend (optional)
+                    await this.sendToBackend(eventData.data);
+                    
+                    // Show success message
+                    this.showSuccess();
+                    
+                } catch (error) {
+                    console.error('Submission error:', error);
+                    alert('Submission failed. Please try again.');
+                }
+            }
+
+            // Send data to your backend
+            async sendToBackend(formData) {
+                const response = await fetch('/api/tally-submission', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        formId: this.formId,
+                        data: formData,
+                        timestamp: new Date().toISOString()
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Backend submission failed');
+                }
+            }
+
+            // Update progress indicator
+            updateProgress(step) {
+                this.progressSteps.forEach((stepEl, index) => {
+                    stepEl.classList.toggle('active', index < step);
+                });
+            }
+
+            // Show success screen
+            showSuccess() {
+                document.getElementById('formContainer').style.display = 'none';
+                document.getElementById('successMessage').classList.add('show');
+            }
+
+            // Reset form
+            reset() {
+                document.getElementById('formContainer').style.display = 'block';
+                document.getElementById('successMessage').classList.remove('show');
+                document.getElementById('tallyEmbedContainer').style.display = 'none';
+                this.updateProgress(0);
+            }
+        }
+
+        // Initialize connector (replace with your Tally form ID)
+        const connector = new TallyConnector('wmxm6m'); // Replace with your form ID
+        
+        // Global functions
+        function loadTallyForm() {
+            connector.loadForm();
+        }
+
+        function resetForm() {
+            connector.reset();
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            connector.init();
+        });
+    </script>
+</body>
+</html>

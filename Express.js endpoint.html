@@ -1,0 +1,16 @@
+// Express.js endpoint
+app.post('/api/tally-submission', express.json(), async (req, res) => {
+    try {
+        const { formId, data, timestamp } = req.body;
+        
+        // Save to database
+        await saveSubmission({ formId, data, timestamp });
+        
+        // Send email notification
+        await sendNotificationEmail(data);
+        
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
